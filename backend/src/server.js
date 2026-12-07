@@ -10,6 +10,11 @@ import { clerkMiddleware } from "@clerk/express";
 import { ENV } from "./lib/env.js";
 import { connectDB } from "./lib/db.js";
 import { inngest, functions } from "./lib/inngest.js";
+import {
+  expireStaleSessions,
+  setSocketServer,
+} from "./lib/sessionLifecycle.js";
+import Session from "./models/Session.js";
 
 import chatRoutes from "./routes/chatRoutes.js";
 import sessionRoutes from "./routes/sessionRoute.js";
@@ -30,15 +35,28 @@ const io = new Server(httpServer, {
   },
 });
 
+setSocketServer(io);
+
 // SOCKET CONNECTION
 io.on("connection", (socket) => {
   console.log("USER CONNECTED:", socket.id);
 
   // JOIN ROOM
-  socket.on("join-room", (roomId) => {
-    socket.join(roomId);
+  socket.on("join-room", async (roomId) => {
+    try {
+      if (!roomId || typeof roomId !== "string") return;
 
-    console.log(`Socket ${socket.id} joined room ${roomId}`);
+      const activeSession = await Session.exists({
+        callId: roomId,
+        status: "active",
+      });
+      if (!activeSession) return;
+
+      socket.join(roomId);
+      console.log(`Socket ${socket.id} joined room ${roomId}`);
+    } catch (error) {
+      console.error("Error joining socket room:", error.message);
+    }
   });
 
   // REALTIME CODE SYNC
@@ -104,6 +122,9 @@ if (ENV.NODE_ENV === "production") {
 const startServer = async () => {
   try {
     await connectDB();
+    await expireStaleSessions();
+
+    setInterval(expireStaleSessions, 15 * 1000);
 
     httpServer.listen(ENV.PORT, () => {
       console.log("Server running on port:", ENV.PORT);

@@ -4,6 +4,8 @@ import { useState } from "react";
 import {
   useActiveSessions,
   useCreateSession,
+  useJoinSession,
+  useJoinSessionByCallId,
   useMyRecentSessions,
 } from "../hooks/useSessions";
 
@@ -13,17 +15,22 @@ import StatsCards from "../components/StatsCards";
 import ActiveSessions from "../components/ActiveSessions";
 import RecentSessions from "../components/RecentSessions";
 import CreateSessionModal from "../components/CreateSessionModal";
+import JoinByCallIdModal from "../components/JoinByCallIdModal";
 
 function DashboardPage() {
   const navigate = useNavigate();
   const { user } = useUser();
   const [showCreateModal, setShowCreateModal] = useState(false);
+  const [showJoinModal, setShowJoinModal] = useState(false);
+  const [selectedSessionToJoin, setSelectedSessionToJoin] = useState(null);
   const [roomConfig, setRoomConfig] = useState({
     problem: "",
     difficulty: "",
   });
 
   const createSessionMutation = useCreateSession();
+  const joinSessionMutation = useJoinSession();
+  const joinByCallIdMutation = useJoinSessionByCallId();
 
   const { data: activeSessionsData, isLoading: loadingActiveSessions } =
     useActiveSessions();
@@ -47,6 +54,24 @@ function DashboardPage() {
     );
   };
 
+  const handleJoinWithCallId = (callId) => {
+    const onSuccess = (data) => {
+      setShowJoinModal(false);
+      setSelectedSessionToJoin(null);
+      navigate(`/session/${data.session._id}`);
+    };
+
+    if (selectedSessionToJoin) {
+      joinSessionMutation.mutate(
+        { id: selectedSessionToJoin._id, callId },
+        { onSuccess }
+      );
+      return;
+    }
+
+    joinByCallIdMutation.mutate(callId, { onSuccess });
+  };
+
   const activeSessions = activeSessionsData?.sessions || [];
   const recentSessions = recentSessionsData?.sessions || [];
 
@@ -65,7 +90,13 @@ function DashboardPage() {
         <Navbar />
 
         <div className="flex-1">
-          <WelcomeSection onCreateSession={() => setShowCreateModal(true)} />
+          <WelcomeSection
+            onCreateSession={() => setShowCreateModal(true)}
+            onJoinByCallId={() => {
+              setSelectedSessionToJoin(null);
+              setShowJoinModal(true);
+            }}
+          />
 
           {/* Grid layout */}
           <div className="container mx-auto px-6 pb-16">
@@ -78,6 +109,10 @@ function DashboardPage() {
                 sessions={activeSessions}
                 isLoading={loadingActiveSessions}
                 isUserInSession={isUserInSession}
+                onJoinSession={(session) => {
+                  setSelectedSessionToJoin(session);
+                  setShowJoinModal(true);
+                }}
               />
             </div>
 
@@ -110,6 +145,19 @@ function DashboardPage() {
         setRoomConfig={setRoomConfig}
         onCreateRoom={handleCreateRoom}
         isCreating={createSessionMutation.isPending}
+      />
+
+      <JoinByCallIdModal
+        isOpen={showJoinModal}
+        onClose={() => {
+          setShowJoinModal(false);
+          setSelectedSessionToJoin(null);
+        }}
+        onJoin={handleJoinWithCallId}
+        isJoining={
+          joinSessionMutation.isPending || joinByCallIdMutation.isPending
+        }
+        targetSession={selectedSessionToJoin}
       />
     </>
   );

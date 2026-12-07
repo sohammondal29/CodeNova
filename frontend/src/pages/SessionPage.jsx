@@ -1,13 +1,27 @@
 import { useUser } from "@clerk/clerk-react";
-import { useEffect, useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router";
+import { sessionApi } from "../api/sessions";
 import { useEndSession, useJoinSession, useSessionById } from "../hooks/useSessions";
 import { PROBLEMS } from "../data/problems";
 import { executeCode } from "../lib/piston";
 import Navbar from "../components/Navbar";
 import { Panel, PanelGroup, PanelResizeHandle } from "react-resizable-panels";
-import { getDifficultyBadgeClass } from "../lib/utils";
-import { Loader2Icon, LogOutIcon, PhoneOffIcon } from "lucide-react";
+import { evaluateTestOutput, getDifficultyBadgeClass } from "../lib/utils";
+import { showTestFeedback } from "../lib/testFeedback";
+import {
+  CheckIcon,
+  CopyIcon,
+  EyeIcon,
+  EyeOffIcon,
+  KeyRoundIcon,
+  Loader2Icon,
+  LockIcon,
+  LogOutIcon,
+  PhoneOffIcon,
+} from "lucide-react";
+import toast from "react-hot-toast";
 import CodeEditorPanel from "../components/CodeEditorPanel";
 import OutputPanel from "../components/OutputPanel";
 import { socket } from "../lib/socket";
@@ -22,16 +36,44 @@ function SessionPage() {
   const navigate = useNavigate();
   const { id } = useParams();
   const { user } = useUser();
+  const queryClient = useQueryClient();
 
   const [output, setOutput] = useState(null);
   const [isRunning, setIsRunning] = useState(false);
   const [showConnectionError, setShowConnectionError] = useState(false);
   const [timeLeft, setTimeLeft] = useState(INTERVIEW_DURATION);
+  const [joinCallId, setJoinCallId] = useState("");
+  const [copiedCallId, setCopiedCallId] = useState(false);
+  const [showCallId, setShowCallId] = useState(false);
 
-  const hasJoinedRef = useRef(false);
+  const hasAutoEndedRef = useRef(false);
+  const hasRedirectedRef = useRef(false);
 
-  const { data: sessionData, isLoading: loadingSession, refetch } =
-    useSessionById(id);
+  useEffect(() => {
+    hasAutoEndedRef.current = false;
+    hasRedirectedRef.current = false;
+  }, [id]);
+
+  const redirectToDashboard = useCallback(
+    (message) => {
+      if (hasRedirectedRef.current) return;
+      hasRedirectedRef.current = true;
+      queryClient.invalidateQueries({ queryKey: ["activeSessions"] });
+      queryClient.invalidateQueries({ queryKey: ["myRecentSessions"] });
+      if (message) {
+        toast(message);
+      }
+      navigate("/dashboard");
+    },
+    [navigate, queryClient]
+  );
+
+  const {
+    data: sessionData,
+    isLoading: loadingSession,
+    error: sessionError,
+    refetch,
+  } = useSessionById(id);
 
   const joinSessionMutation = useJoinSession();
   const endSessionMutation = useEndSession();
@@ -69,47 +111,28 @@ function SessionPage() {
     return "text-success";
   };
 
-  // auto-join session if user is not already a participant and not the host
-  useEffect(() => {
-    if (!session || !user || loadingSession) return;
-
-    if (isHost || isParticipant) return;
-
-    // prevent repeated joins
-    if (hasJoinedRef.current) return;
-
-    // already full
-    if (session.participant) return;
-
-    hasJoinedRef.current = true;
-
-    joinSessionMutation.mutate(id, {
-      onSuccess: () => {
-        refetch();
-      },
-      onError: () => {
-        hasJoinedRef.current = false;
-      },
-    });
-  }, [
-    session,
-    user,
-    loadingSession,
-    isHost,
-    isParticipant,
-    id,
-    joinSessionMutation,
-    refetch,
-  ]);
-
   // redirect when session ends
   useEffect(() => {
     if (!session || loadingSession) return;
 
     if (session.status === "completed") {
-      navigate("/dashboard");
+      redirectToDashboard();
     }
-  }, [session, loadingSession, navigate]);
+  }, [session, loadingSession, redirectToDashboard]);
+
+  // listen for server-broadcast session completion
+  useEffect(() => {
+    const handleSessionEnded = ({ sessionId } = {}) => {
+      if (sessionId && sessionId !== id) return;
+      redirectToDashboard("Session has ended.");
+    };
+
+    socket.on("session-ended", handleSessionEnded);
+
+    return () => {
+      socket.off("session-ended", handleSessionEnded);
+    };
+  }, [id, redirectToDashboard]);
 
   // update code when problem loads or language changes
   useEffect(() => {
@@ -118,23 +141,81 @@ function SessionPage() {
     }
   }, [problemData, selectedLanguage]);
 
-  // timer based on session createdAt so both users see the same countdown
+  // timer based on session createdAt so both users see the same countdown and auto-end at 00:00
   useEffect(() => {
-    if (!session?.createdAt) return;
+    if (!session?.createdAt || session?.status !== "active") return;
 
     const startTime = new Date(session.createdAt).getTime();
+    let intervalId = null;
+    let participantFallbackId = null;
+    let retryTimeoutId = null;
+
+    const finalizeExpiredSession = async () => {
+      if (hasAutoEndedRef.current || hasRedirectedRef.current) return;
+      if (!isHost && !isParticipant) {
+        refetch();
+        return;
+      }
+
+      hasAutoEndedRef.current = true;
+
+      try {
+        await sessionApi.endSession(id);
+        redirectToDashboard("Session time reached 00:00. Session ended.");
+      } catch (error) {
+        const statusCode = error?.response?.status;
+        // Handle slight client/server clock skew if server still sees a moment remaining
+        if (statusCode === 403) {
+          hasAutoEndedRef.current = false;
+          retryTimeoutId = setTimeout(() => {
+            refetch();
+            finalizeExpiredSession();
+          }, 2000);
+          return;
+        }
+        refetch();
+      }
+    };
 
     const updateTimer = () => {
       const elapsed = Math.floor((Date.now() - startTime) / 1000);
       const remaining = Math.max(INTERVIEW_DURATION - elapsed, 0);
       setTimeLeft(remaining);
+
+      if (remaining === 0) {
+        if (intervalId) {
+          clearInterval(intervalId);
+          intervalId = null;
+        }
+
+        if (isHost) {
+          finalizeExpiredSession();
+        } else if (isParticipant) {
+          // Allow host or backend sweep a brief moment to complete first
+          participantFallbackId = setTimeout(finalizeExpiredSession, 1500);
+        } else {
+          refetch();
+        }
+      }
     };
 
     updateTimer();
-    const interval = setInterval(updateTimer, 1000);
+    intervalId = setInterval(updateTimer, 1000);
 
-    return () => clearInterval(interval);
-  }, [session?.createdAt]);
+    return () => {
+      if (intervalId) clearInterval(intervalId);
+      if (participantFallbackId) clearTimeout(participantFallbackId);
+      if (retryTimeoutId) clearTimeout(retryTimeoutId);
+    };
+  }, [
+    session?.createdAt,
+    session?.status,
+    isHost,
+    isParticipant,
+    id,
+    refetch,
+    redirectToDashboard,
+  ]);
 
   // join socket room for realtime code sync
   useEffect(() => {
@@ -170,6 +251,7 @@ function SessionPage() {
     const handleReceiveOutput = ({ output: newOutput }) => {
       setOutput(newOutput);
       setIsRunning(false);
+      showTestFeedback(newOutput);
     };
 
     socket.on("receive-output", handleReceiveOutput);
@@ -219,27 +301,202 @@ function SessionPage() {
     setOutput(null);
 
     const result = await executeCode(selectedLanguage, code);
+    const evaluatedOutput = evaluateTestOutput(result, problemData, selectedLanguage);
 
-    setOutput(result);
+    setOutput(evaluatedOutput);
 
-    // sync output
+    // sync output and test status with peer
     if (session?.callId) {
       socket.emit("output-change", {
         roomId: session.callId,
-        output: result,
+        output: evaluatedOutput,
       });
     }
 
     setIsRunning(false);
+    showTestFeedback(evaluatedOutput);
   };
 
   const handleEndSession = () => {
     if (confirm("Are you sure you want to end this session?")) {
+      hasRedirectedRef.current = true;
       endSessionMutation.mutate(id, {
-        onSuccess: () => navigate("/dashboard"),
+        onSuccess: () => {
+          navigate("/dashboard");
+        },
+        onError: () => {
+          hasRedirectedRef.current = false;
+        },
       });
     }
   };
+
+  const handleJoinSubmit = (e) => {
+    e.preventDefault();
+    const trimmed = joinCallId.trim();
+    if (!trimmed) return;
+
+    joinSessionMutation.mutate(
+      { id, callId: trimmed },
+      {
+        onSuccess: () => {
+          setJoinCallId("");
+          refetch();
+        },
+      }
+    );
+  };
+
+  const handleCopyCallId = () => {
+    if (!session?.callId) return;
+    navigator.clipboard.writeText(session.callId);
+    setCopiedCallId(true);
+    toast.success("Call ID copied!");
+    setTimeout(() => setCopiedCallId(false), 2000);
+  };
+
+  if (loadingSession) {
+    return (
+      <div className="h-screen bg-base-100 flex flex-col">
+        <Navbar />
+        <div className="flex-1 flex items-center justify-center">
+          <Loader2Icon className="w-10 h-10 animate-spin text-primary" />
+        </div>
+      </div>
+    );
+  }
+
+  if (sessionError || !session) {
+    return (
+      <div className="h-screen bg-base-100 flex flex-col">
+        <Navbar />
+        <div className="flex-1 flex items-center justify-center p-6">
+          <div className="card bg-base-200 border border-base-300 shadow-xl max-w-md w-full">
+            <div className="card-body items-center text-center">
+              <h2 className="card-title text-2xl">Session Not Found</h2>
+              <p className="text-base-content/70">
+                This coding session does not exist or is no longer available.
+              </p>
+              <button
+                onClick={() => navigate("/dashboard")}
+                className="btn btn-primary mt-4"
+              >
+                Back to Dashboard
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (!isHost && !isParticipant) {
+    if (session.participant) {
+      return (
+        <div className="h-screen bg-base-100 flex flex-col">
+          <Navbar />
+          <div className="flex-1 flex items-center justify-center p-6">
+            <div className="card bg-base-200 border border-base-300 shadow-xl max-w-md w-full">
+              <div className="card-body items-center text-center">
+                <div className="w-16 h-16 rounded-2xl bg-error/10 flex items-center justify-center mb-2">
+                  <LockIcon className="w-8 h-8 text-error" />
+                </div>
+                <h2 className="card-title text-2xl">Session is Full</h2>
+                <p className="text-base-content/70">
+                  This 1-on-1 coding session already has 2 participants.
+                </p>
+                <button
+                  onClick={() => navigate("/dashboard")}
+                  className="btn btn-primary mt-4"
+                >
+                  Back to Dashboard
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    return (
+      <div className="h-screen bg-base-100 flex flex-col">
+        <Navbar />
+        <div className="flex-1 flex items-center justify-center p-6">
+          <div className="card bg-base-200 border-2 border-primary/20 shadow-xl max-w-md w-full">
+            <div className="card-body">
+              <div className="flex items-center gap-3 mb-2">
+                <div className="p-3 bg-primary/10 rounded-xl">
+                  <KeyRoundIcon className="w-6 h-6 text-primary" />
+                </div>
+                <div>
+                  <h2 className="card-title text-2xl">Enter Call ID to Join</h2>
+                  <p className="text-sm text-base-content/60">
+                    Ask the host for the unique session Call ID
+                  </p>
+                </div>
+              </div>
+
+              <div className="bg-base-100 rounded-xl p-4 my-3 border border-base-300 space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-bold text-lg">{session.problem}</span>
+                  <span
+                    className={`badge badge-sm ${getDifficultyBadgeClass(
+                      session.difficulty
+                    )}`}
+                  >
+                    {session.difficulty?.slice(0, 1).toUpperCase() +
+                      session.difficulty?.slice(1)}
+                  </span>
+                </div>
+                <p className="text-sm text-base-content/60">
+                  Host: {session.host?.name}
+                </p>
+              </div>
+
+              <form onSubmit={handleJoinSubmit} className="space-y-4">
+                <div className="space-y-2">
+                  <label className="label">
+                    <span className="label-text font-semibold">Call ID</span>
+                    <span className="label-text-alt text-error">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    className="input input-bordered w-full font-mono tracking-wider"
+                    placeholder="e.g. CN-A7K9M2P4"
+                    value={joinCallId}
+                    onChange={(e) => setJoinCallId(e.target.value)}
+                    autoFocus
+                  />
+                </div>
+
+                <div className="flex items-center justify-end gap-2 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => navigate("/dashboard")}
+                    className="btn btn-ghost"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    className="btn btn-primary gap-2"
+                    disabled={joinSessionMutation.isPending || !joinCallId.trim()}
+                  >
+                    {joinSessionMutation.isPending ? (
+                      <Loader2Icon className="w-4 h-4 animate-spin" />
+                    ) : (
+                      <KeyRoundIcon className="w-4 h-4" />
+                    )}
+                    {joinSessionMutation.isPending ? "Verifying..." : "Join Session"}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="h-screen bg-base-100 flex flex-col">
@@ -266,10 +523,45 @@ function SessionPage() {
                           </p>
                         )}
 
-                        <p className="text-base-content/60 mt-2">
-                          Host: {session?.host?.name || "Loading..."} •{" "}
-                          {session?.participant ? 2 : 1}/2 participants
-                        </p>
+                        <div className="flex flex-wrap items-center gap-3 mt-2">
+                          <p className="text-base-content/60">
+                            Host: {session?.host?.name || "Loading..."} •{" "}
+                            {session?.participant ? 2 : 1}/2 participants
+                          </p>
+
+                          {(isHost || isParticipant) && session?.callId && (
+                            <div className="flex items-center gap-1.5 badge badge-outline badge-primary py-3 px-3 font-mono">
+                              <KeyRoundIcon className="w-3.5 h-3.5" />
+                              <span>
+                                Call ID: {showCallId ? session.callId : "••••••••••"}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => setShowCallId((prev) => !prev)}
+                                className="btn btn-ghost btn-xs px-1 min-h-0 h-5"
+                                title={showCallId ? "Hide Call ID" : "Show Call ID"}
+                              >
+                                {showCallId ? (
+                                  <EyeOffIcon className="w-3.5 h-3.5" />
+                                ) : (
+                                  <EyeIcon className="w-3.5 h-3.5" />
+                                )}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={handleCopyCallId}
+                                className="btn btn-ghost btn-xs px-1 min-h-0 h-5"
+                                title="Copy Call ID"
+                              >
+                                {copiedCallId ? (
+                                  <CheckIcon className="w-3.5 h-3.5 text-success" />
+                                ) : (
+                                  <CopyIcon className="w-3.5 h-3.5" />
+                                )}
+                              </button>
+                            </div>
+                          )}
+                        </div>
                       </div>
 
                       <div className="flex flex-col items-end gap-3">

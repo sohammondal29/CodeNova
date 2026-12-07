@@ -26,10 +26,12 @@ const sessionSchema = new mongoose.Schema(
       enum: ["active", "completed"],
       default: "active",
     },
-    // stream video call ID
+    // unique stream video call ID required to join the session
     callId: {
       type: String,
-      default: "",
+      required: true,
+      unique: true,
+      index: true,
     },
   },
   { timestamps: true }

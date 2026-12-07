@@ -1,6 +1,7 @@
 import { Link, useLocation } from "react-router";
 import { BookOpenIcon, LayoutDashboardIcon, SparklesIcon } from "lucide-react";
 import { UserButton } from "@clerk/clerk-react";
+import ThemeToggle from "./ThemeToggle";
 
 function Navbar() {
   const location = useLocation();
@@ -65,7 +66,9 @@ function Navbar() {
             </div>
           </Link>
 
-          <div className="ml-4 mt-2">
+          <ThemeToggle />
+
+          <div className="ml-2 mt-2">
             <UserButton />
           </div>
         </div>
