@@ -1,12 +1,22 @@
+import { useMemo, useState } from "react";
 import { Link } from "react-router";
 import Navbar from "../components/Navbar";
 
 import { PROBLEMS } from "../data/problems";
-import { ChevronRightIcon, Code2Icon } from "lucide-react";
-import { getDifficultyBadgeClass } from "../lib/utils";
+import { ChevronRightIcon, Code2Icon, SearchIcon, XIcon } from "lucide-react";
+import { filterProblems, getDifficultyBadgeClass } from "../lib/utils";
+
+const DIFFICULTY_FILTERS = ["All", "Easy", "Medium", "Hard"];
 
 function ProblemsPage() {
   const problems = Object.values(PROBLEMS);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [difficultyFilter, setDifficultyFilter] = useState("All");
+
+  const filteredProblems = useMemo(
+    () => filterProblems(problems, searchQuery, difficultyFilter),
+    [problems, searchQuery, difficultyFilter]
+  );
 
   const easyProblemsCount = problems.filter((p) => p.difficulty === "Easy").length;
   const mediumProblemsCount = problems.filter((p) => p.difficulty === "Medium").length;
@@ -25,44 +35,110 @@ function ProblemsPage() {
           </p>
         </div>
 
+        {/* SEARCH & FILTER BAR */}
+        <div className="card bg-base-100 shadow-sm mb-6">
+          <div className="card-body p-4 flex flex-col md:flex-row md:items-center gap-4">
+            <div className="relative flex-1">
+              <SearchIcon className="size-4 text-base-content/50 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search problems by title, topic, or difficulty..."
+                className="input input-bordered w-full pl-10 pr-10"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery("")}
+                  className="btn btn-ghost btn-xs btn-circle absolute right-2.5 top-1/2 -translate-y-1/2"
+                  title="Clear search"
+                >
+                  <XIcon className="size-4" />
+                </button>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              {DIFFICULTY_FILTERS.map((level) => (
+                <button
+                  key={level}
+                  type="button"
+                  onClick={() => setDifficultyFilter(level)}
+                  className={`btn btn-sm ${
+                    difficultyFilter === level ? "btn-primary" : "btn-ghost"
+                  }`}
+                >
+                  {level}
+                </button>
+              ))}
+              <span className="text-sm text-base-content/60 ml-2">
+                {filteredProblems.length} / {problems.length}
+              </span>
+            </div>
+          </div>
+        </div>
+
         {/* PROBLEMS LIST */}
         <div className="space-y-4">
-          {problems.map((problem) => (
-            <Link
-              key={problem.id}
-              to={`/problem/${problem.id}`}
-              className="card bg-base-100 hover:scale-[1.01] transition-transform"
-            >
-              <div className="card-body">
-                <div className="flex items-center justify-between gap-4">
-                  {/* LEFT SIDE */}
-                  <div className="flex-1">
-                    <div className="flex items-center gap-3 mb-2">
-                      <div className="size-12 rounded-lg bg-primary/10 flex items-center justify-center">
-                        <Code2Icon className="size-6 text-primary" />
-                      </div>
-                      <div className="flex-1">
-                        <div className="flex items-center gap-2 mb-1">
-                          <h2 className="text-xl font-bold">{problem.title}</h2>
-                          <span className={`badge ${getDifficultyBadgeClass(problem.difficulty)}`}>
-                            {problem.difficulty}
-                          </span>
+          {filteredProblems.length > 0 ? (
+            filteredProblems.map((problem) => (
+              <Link
+                key={problem.id}
+                to={`/problem/${problem.id}`}
+                className="card bg-base-100 hover:scale-[1.01] transition-transform"
+              >
+                <div className="card-body">
+                  <div className="flex items-center justify-between gap-4">
+                    {/* LEFT SIDE */}
+                    <div className="flex-1">
+                      <div className="flex items-center gap-3 mb-2">
+                        <div className="size-12 rounded-lg bg-primary/10 flex items-center justify-center">
+                          <Code2Icon className="size-6 text-primary" />
                         </div>
-                        <p className="text-sm text-base-content/60"> {problem.category}</p>
+                        <div className="flex-1">
+                          <div className="flex items-center gap-2 mb-1">
+                            <h2 className="text-xl font-bold">{problem.title}</h2>
+                            <span className={`badge ${getDifficultyBadgeClass(problem.difficulty)}`}>
+                              {problem.difficulty}
+                            </span>
+                          </div>
+                          <p className="text-sm text-base-content/60">{problem.category}</p>
+                        </div>
                       </div>
+                      <p className="text-base-content/80 mb-3">{problem.description.text}</p>
                     </div>
-                    <p className="text-base-content/80 mb-3">{problem.description.text}</p>
-                  </div>
-                  {/* RIGHT SIDE */}
+                    {/* RIGHT SIDE */}
 
-                  <div className="flex items-center gap-2 text-primary">
-                    <span className="font-medium">Solve</span>
-                    <ChevronRightIcon className="size-5" />
+                    <div className="flex items-center gap-2 text-primary">
+                      <span className="font-medium">Solve</span>
+                      <ChevronRightIcon className="size-5" />
+                    </div>
                   </div>
                 </div>
+              </Link>
+            ))
+          ) : (
+            <div className="card bg-base-100">
+              <div className="card-body items-center text-center py-12">
+                <SearchIcon className="size-10 text-base-content/30 mb-2" />
+                <h3 className="text-lg font-semibold">No matching problems found</h3>
+                <p className="text-sm text-base-content/60">
+                  Try a different title, topic, or difficulty filter.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearchQuery("");
+                    setDifficultyFilter("All");
+                  }}
+                  className="btn btn-primary btn-sm mt-3"
+                >
+                  Reset Filters
+                </button>
               </div>
-            </Link>
-          ))}
+            </div>
+          )}
         </div>
 
         {/* STATS FOOTER */}

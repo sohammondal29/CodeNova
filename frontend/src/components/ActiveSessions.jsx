@@ -10,7 +10,7 @@ import {
 import { Link } from "react-router";
 import { getDifficultyBadgeClass } from "../lib/utils";
 
-function ActiveSessions({ sessions, isLoading, isUserInSession }) {
+function ActiveSessions({ sessions, isLoading, isUserInSession, onJoinSession }) {
   return (
     <div className="lg:col-span-2 card bg-base-100 border-2 border-primary/20 hover:border-primary/30 h-full">
       <div className="card-body">
@@ -19,7 +19,7 @@ function ActiveSessions({ sessions, isLoading, isUserInSession }) {
           {/* TITLE AND ICON */}
           <div className="flex items-center gap-3">
             <div className="p-2 bg-gradient-to-br from-primary to-secondary rounded-xl">
-              <ZapIcon className="size-5" />
+              <ZapIcon className="size-5 text-white" />
             </div>
             <h2 className="text-2xl font-black">Live Sessions</h2>
           </div>
@@ -63,7 +63,7 @@ function ActiveSessions({ sessions, isLoading, isUserInSession }) {
                         </span>
                       </div>
 
-                      <div className="flex items-center gap-4 text-sm opacity-80">
+                      <div className="flex flex-wrap items-center gap-4 text-sm opacity-80">
                         <div className="flex items-center gap-1.5">
                           <CrownIcon className="size-4" />
                           <span className="font-medium">{session.host?.name}</span>
@@ -72,7 +72,7 @@ function ActiveSessions({ sessions, isLoading, isUserInSession }) {
                           <UsersIcon className="size-4" />
                           <span className="text-xs">{session.participant ? "2/2" : "1/2"}</span>
                         </div>
-                        {session.participant && !isUserInSession(session) ? (
+                        {session.participant ? (
                           <span className="badge badge-error badge-sm">FULL</span>
                         ) : (
                           <span className="badge badge-success badge-sm">OPEN</span>
@@ -83,11 +83,20 @@ function ActiveSessions({ sessions, isLoading, isUserInSession }) {
 
                   {session.participant && !isUserInSession(session) ? (
                     <button className="btn btn-disabled btn-sm">Full</button>
-                  ) : (
+                  ) : isUserInSession(session) ? (
                     <Link to={`/session/${session._id}`} className="btn btn-primary btn-sm gap-2">
-                      {isUserInSession(session) ? "Rejoin" : "Join"}
+                      Rejoin
                       <ArrowRightIcon className="size-4" />
                     </Link>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => onJoinSession(session)}
+                      className="btn btn-primary btn-sm gap-2"
+                    >
+                      Join
+                      <ArrowRightIcon className="size-4" />
+                    </button>
                   )}
                 </div>
               </div>

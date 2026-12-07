@@ -20,8 +20,12 @@ export const sessionApi = {
     return response.data;
   },
 
-  joinSession: async (id) => {
-    const response = await axiosInstance.post(`/sessions/${id}/join`);
+  joinSession: async ({ id, callId }) => {
+    const response = await axiosInstance.post(`/sessions/${id}/join`, { callId });
+    return response.data;
+  },
+  joinSessionByCallId: async (callId) => {
+    const response = await axiosInstance.post("/sessions/join", { callId });
     return response.data;
   },
   endSession: async (id) => {

@@ -7,6 +7,7 @@ import {
   VideoIcon,
 } from "lucide-react";
 import { SignInButton } from "@clerk/clerk-react";
+import ThemeToggle from "../components/ThemeToggle";
 
 function HomePage() {
   return (
@@ -27,12 +28,16 @@ function HomePage() {
             </span>
           </Link>
 
-          <SignInButton mode="modal">
-            <button className="group px-6 py-3 bg-gradient-to-r from-primary to-secondary rounded-xl text-white font-semibold text-sm shadow-lg hover:shadow-xl transition-all duration-200 hover:scale-105 flex items-center gap-2">
-              <span>Get Started</span>
-              <ArrowRightIcon className="size-4 group-hover:translate-x-1 transition-transform" />
-            </button>
-          </SignInButton>
+          <div className="flex items-center gap-3">
+            <ThemeToggle />
+
+            <SignInButton mode="modal">
+              <button className="group px-6 py-3 bg-gradient-to-r from-primary to-secondary rounded-xl text-white font-semibold text-sm shadow-lg hover:shadow-xl transition-all duration-200 hover:scale-105 flex items-center gap-2">
+                <span>Get Started</span>
+                <ArrowRightIcon className="size-4 group-hover:translate-x-1 transition-transform" />
+              </button>
+            </SignInButton>
+          </div>
         </div>
       </nav>
 
@@ -67,7 +72,7 @@ function HomePage() {
           <img
             src="/hero.png"
             alt="CodeNova Platform"
-            className="w-[90%] mx-auto h-auto rounded-3xl shadow-2xl border-4 border-base-100 hover:scale-105 transition-all duration-500"
+            className="w-[90%] mx-auto h-auto rounded-3xl shadow-2xl hover:scale-105 transition-all duration-500"
           />
         </div>
       </div>

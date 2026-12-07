@@ -3,8 +3,40 @@
   themes: all;
 }
 
-/* Add cursor pointer to buttons by default - this is coming from tailwind docs */
+/* Standard clean bright-mode palette */
 @layer base {
+  [data-theme="bright"] {
+    color-scheme: light;
+    --color-base-100: #ffffff;
+    --color-base-200: #f8fafc;
+    --color-base-300: #f1f5f9;
+    --color-base-content: #0f172a;
+    --color-primary: #16a34a;
+    --color-primary-content: #ffffff;
+    --color-secondary: #059669;
+    --color-secondary-content: #ffffff;
+    --color-accent: #0d9488;
+    --color-accent-content: #ffffff;
+    --color-neutral: #1e293b;
+    --color-neutral-content: #f8fafc;
+    --color-info: #0284c7;
+    --color-info-content: #ffffff;
+    --color-success: #16a34a;
+    --color-success-content: #ffffff;
+    --color-warning: #d97706;
+    --color-warning-content: #ffffff;
+    --color-error: #dc2626;
+    --color-error-content: #ffffff;
+    --radius-selector: 1rem;
+    --radius-field: 2rem;
+    --radius-box: 1rem;
+    --size-selector: 0.25rem;
+    --size-field: 0.25rem;
+    --border: 1px;
+    --depth: 0;
+    --noise: 0;
+  }
+
   button:not(:disabled),
   [role="button"]:not(:disabled) {
     cursor: pointer;

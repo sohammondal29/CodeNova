@@ -1,4 +1,7 @@
-const API_URL = `${import.meta.env.VITE_API_URL}/api/code`;
+const rawApiUrl = (import.meta.env.VITE_API_URL || "http://localhost:3000").replace(/\/+$/, "");
+const API_URL = rawApiUrl.endsWith("/api")
+  ? `${rawApiUrl}/code`
+  : `${rawApiUrl}/api/code`;
 
 export async function executeCode(language, code) {
   try {

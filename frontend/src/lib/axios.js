@@ -1,12 +1,14 @@
 import axios from "axios";
-import { useAuth } from "@clerk/clerk-react";
+
+const rawApiUrl = (import.meta.env.VITE_API_URL || "http://localhost:3000").replace(/\/+$/, "");
+const API_BASE_URL = rawApiUrl.endsWith("/api") ? rawApiUrl : `${rawApiUrl}/api`;
 
 const axiosInstance = axios.create({
-  baseURL: `${import.meta.env.VITE_API_URL}/api`,
+  baseURL: API_BASE_URL,
 });
 
-export const setupAxiosInterceptors = async (getToken) => {
-  axiosInstance.interceptors.request.use(async (config) => {
+export const setupAxiosInterceptors = (getToken) => {
+  const interceptorId = axiosInstance.interceptors.request.use(async (config) => {
     const token = await getToken();
 
     if (token) {
@@ -15,6 +17,10 @@ export const setupAxiosInterceptors = async (getToken) => {
 
     return config;
   });
+
+  return () => {
+    axiosInstance.interceptors.request.eject(interceptorId);
+  };
 };
 
 export default axiosInstance;

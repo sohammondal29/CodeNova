@@ -1,6 +1,7 @@
 import Editor from "@monaco-editor/react";
 import { Loader2Icon, PlayIcon } from "lucide-react";
 import { LANGUAGE_CONFIG } from "../data/problems";
+import { useTheme } from "../context/themeContext";
 
 function CodeEditorPanel({
   selectedLanguage,
@@ -10,6 +11,7 @@ function CodeEditorPanel({
   onCodeChange,
   onRunCode,
 }) {
+  const { isDark } = useTheme();
   return (
     <div className="h-full bg-base-300 flex flex-col">
       <div className="flex items-center justify-between px-4 py-3 bg-base-100 border-t border-base-300">
@@ -49,7 +51,7 @@ function CodeEditorPanel({
           language={LANGUAGE_CONFIG[selectedLanguage].monacoLang}
           value={code}
           onChange={onCodeChange}
-          theme="vs-dark"
+          theme={isDark ? "vs-dark" : "light"}
           options={{
             fontSize: 16,
             lineNumbers: "on",

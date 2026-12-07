@@ -9,6 +9,11 @@ import { clerkMiddleware } from "@clerk/express";
 import { ENV } from "./lib/env.js";
 import { connectDB } from "./lib/db.js";
 import { inngest, functions } from "./lib/inngest.js";
+import {
+  expireStaleSessions,
+  setSocketServer,
+} from "./lib/sessionLifecycle.js";
+import Session from "./models/Session.js";
 
 import chatRoutes from "./routes/chatRoutes.js";
 import sessionRoutes from "./routes/sessionRoute.js";
@@ -19,7 +24,8 @@ const app = express();
 const allowedOrigins = [
   "http://localhost:5173",
   "https://codenova-soham.vercel.app",
-];
+  ENV.CLIENT_URL,
+].filter(Boolean);
 
 const corsOptions = {
   origin: (origin, callback) => {
@@ -54,12 +60,26 @@ const io = new Server(httpServer, {
   cors: corsOptions,
 });
 
+setSocketServer(io);
+
 io.on("connection", (socket) => {
   console.log("USER CONNECTED:", socket.id);
 
-  socket.on("join-room", (roomId) => {
-    socket.join(roomId);
-    console.log(`Socket ${socket.id} joined room ${roomId}`);
+  socket.on("join-room", async (roomId) => {
+    try {
+      if (!roomId || typeof roomId !== "string") return;
+
+      const activeSession = await Session.exists({
+        callId: roomId,
+        status: "active",
+      });
+      if (!activeSession) return;
+
+      socket.join(roomId);
+      console.log(`Socket ${socket.id} joined room ${roomId}`);
+    } catch (error) {
+      console.error("Error joining socket room:", error.message);
+    }
   });
 
   socket.on("code-change", ({ roomId, code, language }) => {
@@ -78,6 +98,9 @@ io.on("connection", (socket) => {
 const startServer = async () => {
   try {
     await connectDB();
+    await expireStaleSessions();
+
+    setInterval(expireStaleSessions, 15 * 1000);
 
     httpServer.listen(ENV.PORT, () => {
       console.log("Server running on port:", ENV.PORT);
