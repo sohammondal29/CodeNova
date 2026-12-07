@@ -1,77 +1,72 @@
-<h1 align="center">✨ Full-Stack Interview Platform ✨</h1>
+# [CodeNova](https://codenova-soham.vercel.app/)
 
-✨ Highlights:
+CodeNova is a full-stack MERN-based coding interview and collaboration platform built for live problem solving, session management, and real-time interaction. It combines a polished React frontend with an Express/Node backend, MongoDB for persistence, Clerk for authentication, Stream for video/chat, and Socket.IO for live collaboration.
 
-- 🧑‍💻 VSCode-Powered Code Editor
-- 🔐 Authentication via Clerk
-- 🎥 1-on-1 Video Interview Rooms
-- 🧭 Dashboard with Live Stats
-- 🔊 Mic & Camera Toggle, Screen Sharing & Recording
-- 💬 Real-time Chat Messaging
-- ⚙️ Secure Code Execution in Isolated Environment
-- 🎯 Auto Feedback — Success / Fail based on test cases
-- 🎉 Confetti on Success + Notifications on Fail
-- 🧩 Practice Problems Page (solo coding mode)
-- 🔒 Room Locking — allows only 2 participants
-- 🧠 Background Jobs with Inngest (async tasks)
-- 🧰 REST API with Node.js & Express
-- ⚡ Data Fetching & Caching via TanStack Query
-- 🤖 CodeRabbit for PR Analysis & Code Optimization
-- 🧑‍💻 Git & GitHub Workflow (branches, PRs, merges)
-- 🚀 Deployment on Sevalla (free-tier friendly)
+## Features
 
----
+* User authentication with Clerk
+* Create, join, and manage coding sessions
+* View active sessions and recent sessions
+* Real-time code synchronization
+* Video/chat integration with Stream
+* Persistent session data in MongoDB
+* Protected backend routes
+* Responsive UI for desktop and mobile
+* Deployed frontend on Vercel and backend on Render
 
-## 🧪 .env Setup
+## Tech Stack
 
-### Backend (`/backend`)
+**Frontend**
 
-```bash
-PORT=3000
-NODE_ENV=development
+* React
+* Vite
+* React Router
+* TanStack Query
+* Axios
+* Clerk React
+* Stream React SDK
+* Tailwind CSS
 
-DB_URL=your_mongodb_connection_url
+**Backend**
 
-INNGEST_EVENT_KEY=your_inngest_event_key
-INNGEST_SIGNING_KEY=your_inngest_signing_key
+* Node.js
+* Express
+* MongoDB + Mongoose
+* Clerk Express
+* Socket.IO
+* Inngest
+* Stream server SDK
+* CORS
 
-STREAM_API_KEY=your_stream_api_key
-STREAM_API_SECRET=your_stream_api_secret
+**Deployment**
 
-CLERK_PUBLISHABLE_KEY=your_clerk_publishable_key
-CLERK_SECRET_KEY=your_clerk_secret_key
+* Frontend: Vercel
+* Backend: Render
+* Database: MongoDB Atlas
 
-CLIENT_URL=http://localhost:5173
-```
+## Project Structure
 
-### Frontend (`/frontend`)
-
-```bash
-VITE_CLERK_PUBLISHABLE_KEY=your_clerk_publishable_key
-
-VITE_API_URL=http://localhost:3000/api
-
-VITE_STREAM_API_KEY=your_stream_api_key
-```
-
----
-
-## 🔧 Run the Backend
-
-```bash
-
-cd backend
-npm install
-npm run dev
-```
-
----
-
-## 🔧 Run the Frontend
-
-```
-bash
-cd frontend
-npm install
-npm run dev
+```text
+CodeNova/
+├── backend/
+│   ├── src/
+│   │   ├── controllers/
+│   │   ├── lib/
+│   │   ├── middleware/
+│   │   ├── models/
+│   │   ├── routes/
+│   │   └── server.js
+│   ├── package.json
+│   └── .env
+├── frontend/
+│   ├── src/
+│   │   ├── api/
+│   │   ├── components/
+│   │   ├── hooks/
+│   │   ├── lib/
+│   │   ├── pages/
+│   │   └── main.jsx
+│   ├── package.json
+│   └── .env
+└── README.md
 ```
