@@ -14,27 +14,27 @@ function HomePage() {
     <div className="min-h-screen flex flex-col bg-gradient-to-br from-base-100 via-base-200 to-base-300">
       {/* NAVBAR */}
       <nav className="bg-base-100/80 backdrop-blur-md border-b border-primary/20 sticky top-0 z-50 shadow-lg">
-        <div className="max-w-7xl mx-auto py-3 px-4 flex items-center justify-between">
+        <div className="max-w-7xl mx-auto py-3 px-3 sm:px-4 flex items-center justify-between gap-2">
           <Link
             to={"/"}
-            className="flex items-center gap-3 hover:scale-105 transition-transform duration-200"
+            className="flex items-center gap-2 sm:gap-3 hover:scale-105 transition-transform duration-200 shrink-0"
           >
-            <div className="size-10 rounded-xl bg-gradient-to-br from-primary via-secondary to-accent flex items-center justify-center shadow-lg">
-              <SparklesIcon className="size-6 text-white" />
+            <div className="size-9 sm:size-10 rounded-xl bg-gradient-to-br from-primary via-secondary to-accent flex items-center justify-center shadow-lg">
+              <SparklesIcon className="size-5 sm:size-6 text-white" />
             </div>
 
-            <span className="font-black text-xl bg-gradient-to-r from-primary via-secondary to-accent bg-clip-text text-transparent font-mono tracking-wider">
+            <span className="font-black text-lg sm:text-xl bg-gradient-to-r from-primary via-secondary to-accent bg-clip-text text-transparent font-mono tracking-wider">
               CodeNova
             </span>
           </Link>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
             <ThemeToggle />
 
             <SignInButton mode="modal">
-              <button className="group px-6 py-3 bg-gradient-to-r from-primary to-secondary rounded-xl text-white font-semibold text-sm shadow-lg hover:shadow-xl transition-all duration-200 hover:scale-105 flex items-center gap-2">
+              <button className="group h-9 px-3.5 sm:h-auto sm:px-6 sm:py-3 bg-gradient-to-r from-primary to-secondary rounded-xl text-white font-semibold text-xs sm:text-sm whitespace-nowrap shadow-lg hover:shadow-xl transition-all duration-200 hover:scale-105 flex items-center gap-1.5 sm:gap-2 shrink-0">
                 <span>Get Started</span>
-                <ArrowRightIcon className="size-4 group-hover:translate-x-1 transition-transform" />
+                <ArrowRightIcon className="size-3.5 sm:size-4 group-hover:translate-x-1 transition-transform shrink-0" />
               </button>
             </SignInButton>
           </div>
