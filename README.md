@@ -56,6 +56,7 @@ CodeNova/
 │   │   ├── models/
 │   │   ├── routes/
 │   │   └── server.js
+│   ├── Dockerfile
 │   ├── package.json
 │   └── .env
 ├── frontend/
@@ -66,7 +67,21 @@ CodeNova/
 │   │   ├── lib/
 │   │   ├── pages/
 │   │   └── main.jsx
+│   ├── Dockerfile
+│   ├── nginx.conf
 │   ├── package.json
 │   └── .env
+├── docker-compose.yml
 └── README.md
 ```
+
+## Run with Docker
+
+Ensure `backend/.env` and `frontend/.env` are configured, then run:
+
+```bash
+docker compose up --build
+```
+
+- Frontend: `http://localhost:5173`
+- Backend health check: `http://localhost:3000/health`

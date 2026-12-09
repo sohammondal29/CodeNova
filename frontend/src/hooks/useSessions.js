@@ -76,7 +76,7 @@ export const useJoinSessionByCallId = () => {
       }
       toast.success("Joined session successfully!");
     },
-    onError: (error) => toast.error(error.response?.data?.message || "Invalid Call ID"),
+    onError: (error) => toast.error(error.response?.data?.message || "Failed to join session"),
   });
 
   return result;

@@ -1,4 +1,5 @@
 import Session from "../models/Session.js";
+import { deleteRoomSnapshot } from "./redis.js";
 import { chatClient, streamClient } from "./stream.js";
 
 export const SESSION_DURATION_MS = 60 * 60 * 1000; // 60 minutes
@@ -45,6 +46,8 @@ export async function completeSession(sessionId) {
       sessionId: completedSession._id.toString(),
     });
   }
+
+  await deleteRoomSnapshot(completedSession.callId);
 
   return completedSession;
 }

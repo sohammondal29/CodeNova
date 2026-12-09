@@ -13,6 +13,12 @@ import {
   expireStaleSessions,
   setSocketServer,
 } from "./lib/sessionLifecycle.js";
+import {
+  connectRedis,
+  getRoomSnapshot,
+  scheduleRoomSnapshotUpdate,
+  updateRoomSnapshot,
+} from "./lib/redis.js";
 import Session from "./models/Session.js";
 
 import chatRoutes from "./routes/chatRoutes.js";
@@ -20,6 +26,7 @@ import sessionRoutes from "./routes/sessionRoute.js";
 import codeRoutes from "./routes/codeRoutes.js";
 
 const app = express();
+app.set("trust proxy", 1);
 
 const allowedOrigins = [
   "http://localhost:5173",
@@ -64,30 +71,65 @@ setSocketServer(io);
 
 io.on("connection", (socket) => {
   console.log("USER CONNECTED:", socket.id);
+  const pendingJoinByRoom = new Map();
+
+  const ensureJoinedRoom = async (roomId) => {
+    if (!roomId || typeof roomId !== "string") return false;
+    if (socket.rooms.has(roomId)) return true;
+
+    const pendingJoin = pendingJoinByRoom.get(roomId);
+    if (pendingJoin) {
+      await pendingJoin;
+    }
+
+    return socket.rooms.has(roomId);
+  };
 
   socket.on("join-room", async (roomId) => {
+    if (!roomId || typeof roomId !== "string") return;
+
+    const joinTask = (async () => {
+      try {
+        const activeSession = await Session.exists({
+          callId: roomId,
+          status: "active",
+        });
+        if (!activeSession) return;
+
+        socket.join(roomId);
+        console.log(`Socket ${socket.id} joined room ${roomId}`);
+
+        const snapshot = await getRoomSnapshot(roomId);
+        if (snapshot) {
+          socket.emit("room-state", snapshot);
+        }
+      } catch (error) {
+        console.error("Error joining socket room:", error.message);
+      }
+    })();
+
+    pendingJoinByRoom.set(roomId, joinTask);
     try {
-      if (!roomId || typeof roomId !== "string") return;
-
-      const activeSession = await Session.exists({
-        callId: roomId,
-        status: "active",
-      });
-      if (!activeSession) return;
-
-      socket.join(roomId);
-      console.log(`Socket ${socket.id} joined room ${roomId}`);
-    } catch (error) {
-      console.error("Error joining socket room:", error.message);
+      await joinTask;
+    } finally {
+      if (pendingJoinByRoom.get(roomId) === joinTask) {
+        pendingJoinByRoom.delete(roomId);
+      }
     }
   });
 
-  socket.on("code-change", ({ roomId, code, language }) => {
+  socket.on("code-change", async ({ roomId, code, language } = {}) => {
+    if (!(await ensureJoinedRoom(roomId))) return;
+
     socket.to(roomId).emit("receive-code", { code, language });
+    scheduleRoomSnapshotUpdate(roomId, { code, language });
   });
 
-  socket.on("output-change", ({ roomId, output }) => {
+  socket.on("output-change", async ({ roomId, output } = {}) => {
+    if (!(await ensureJoinedRoom(roomId))) return;
+
     socket.to(roomId).emit("receive-output", { output });
+    void updateRoomSnapshot(roomId, { output });
   });
 
   socket.on("disconnect", () => {
@@ -98,6 +140,7 @@ io.on("connection", (socket) => {
 const startServer = async () => {
   try {
     await connectDB();
+    await connectRedis();
     await expireStaleSessions();
 
     setInterval(expireStaleSessions, 15 * 1000);

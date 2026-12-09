@@ -5,6 +5,10 @@
 
 /* Standard clean bright-mode palette */
 @layer base {
+  html {
+    scrollbar-gutter: stable;
+  }
+
   [data-theme="bright"] {
     color-scheme: light;
     --color-base-100: #ffffff;
@@ -41,4 +45,49 @@
   [role="button"]:not(:disabled) {
     cursor: pointer;
   }
+}
+
+/* Ensure Stream Video speaker spotlight leaves room for the self-view bar */
+#root .str-video__speaker-layout {
+  height: 100%;
+  min-height: 0;
+}
+
+#root
+  .str-video__speaker-layout:not(.str-video__speaker-layout--variant-left):not(.str-video__speaker-layout--variant-right)
+  .str-video__speaker-layout__spotlight {
+  flex: 1 1 0%;
+  height: auto;
+  min-height: 140px;
+}
+
+#root .str-video__speaker-layout__participants-bar-wrapper {
+  flex-shrink: 0;
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+/* Ensure Stream Chat fills the drawer and keeps MessageInput pinned at the bottom */
+#root .str-chat,
+#root .str-chat__container,
+#root .str-chat__channel,
+#root .str-chat__main-panel,
+#root .str-chat__main-panel-inner {
+  height: 100%;
+  min-height: 0;
+}
+
+#root .str-chat {
+  display: flex;
+  flex-direction: column;
+}
+
+#root .str-chat__list {
+  flex: 1 1 0%;
+  height: auto;
+  min-height: 0;
+}
+
+#root .str-chat__message-input {
+  flex-shrink: 0;
 }

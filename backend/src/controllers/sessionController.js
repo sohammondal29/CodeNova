@@ -1,6 +1,7 @@
 import mongoose from "mongoose";
 import { customAlphabet } from "nanoid";
-import { chatClient, streamClient } from "../lib/stream.js";
+import { chatClient, streamClient, upsertStreamUser } from "../lib/stream.js";
+import User from "../models/User.js";
 import {
   completeSession,
   expireStaleSessions,
@@ -43,7 +44,63 @@ function sanitizeSessionForUser(session, userId) {
   return sessionObj;
 }
 
-async function assignParticipantAndSyncChat(session, userId, clerkId) {
+function normalizeCallIdInput(rawCallId) {
+  if (typeof rawCallId !== "string") return "";
+
+  return rawCallId
+    .trim()
+    .replace(/^call\s*id\s*[:#-]?\s*/i, "")
+    .replace(/^['"]|['"]$/g, "")
+    .trim();
+}
+
+function escapeRegExp(value) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+async function syncStreamChatMember(session, user) {
+  const clerkId = user.clerkId.toString();
+
+  await upsertStreamUser({
+    id: clerkId,
+    name: user.name || "CodeNova User",
+    image: user.profileImage || user.image || "",
+  });
+
+  const channel = chatClient.channel("messaging", session.callId);
+
+  try {
+    await channel.addMembers([clerkId]);
+  } catch (error) {
+    if (error?.status === 404 || /not found|doesn't exist/i.test(error?.message || "")) {
+      const hostUser = await User.findById(session.host).select("clerkId name profileImage");
+      if (hostUser?.clerkId) {
+        await upsertStreamUser({
+          id: hostUser.clerkId.toString(),
+          name: hostUser.name || "CodeNova Host",
+          image: hostUser.profileImage || "",
+        });
+      }
+
+      const memberIds = Array.from(
+        new Set([hostUser?.clerkId?.toString(), clerkId].filter(Boolean))
+      );
+
+      const repairChannel = chatClient.channel("messaging", session.callId, {
+        created_by_id: hostUser?.clerkId?.toString() || clerkId,
+        members: memberIds,
+      });
+      await repairChannel.create();
+      return;
+    }
+
+    throw error;
+  }
+}
+
+async function assignParticipantAndSyncChat(session, user) {
+  const userId = user._id;
+
   if (session.status !== "active") {
     return { errorStatus: 400, message: "Cannot join a completed session" };
   }
@@ -59,6 +116,7 @@ async function assignParticipantAndSyncChat(session, userId, clerkId) {
 
   if (session.participant) {
     if (session.participant.toString() === userId.toString()) {
+      await syncStreamChatMember(session, user);
       return { session };
     }
     return { errorStatus: 409, message: "Session is full" };
@@ -74,8 +132,7 @@ async function assignParticipantAndSyncChat(session, userId, clerkId) {
     return { errorStatus: 409, message: "Session is full" };
   }
 
-  const channel = chatClient.channel("messaging", updatedSession.callId);
-  await channel.addMembers([clerkId]);
+  await syncStreamChatMember(updatedSession, user);
 
   return { session: updatedSession };
 }
@@ -189,10 +246,7 @@ export async function getSessionById(req, res) {
 export async function joinSession(req, res) {
   try {
     const { id } = req.params;
-    const rawCallId = req.body?.callId;
-    const normalizedCallId = typeof rawCallId === "string" ? rawCallId.trim() : "";
-    const userId = req.user._id;
-    const clerkId = req.user.clerkId;
+    const normalizedCallId = normalizeCallIdInput(req.body?.callId);
 
     if (!normalizedCallId) {
       return res.status(400).json({ message: "Call ID is required to join this session" });
@@ -210,7 +264,7 @@ export async function joinSession(req, res) {
       return res.status(403).json({ message: "Invalid Call ID" });
     }
 
-    const result = await assignParticipantAndSyncChat(session, userId, clerkId);
+    const result = await assignParticipantAndSyncChat(session, req.user);
     if (result.errorStatus) {
       return res.status(result.errorStatus).json({ message: result.message });
     }
@@ -224,24 +278,21 @@ export async function joinSession(req, res) {
 
 export async function joinSessionByCallId(req, res) {
   try {
-    const rawCallId = req.body?.callId;
-    const normalizedCallId = typeof rawCallId === "string" ? rawCallId.trim() : "";
-    const userId = req.user._id;
-    const clerkId = req.user.clerkId;
+    const normalizedCallId = normalizeCallIdInput(req.body?.callId);
 
     if (!normalizedCallId) {
       return res.status(400).json({ message: "Call ID is required" });
     }
 
     const session = await Session.findOne({
-      callId: { $in: [normalizedCallId, normalizedCallId.toUpperCase()] },
+      callId: { $regex: `^${escapeRegExp(normalizedCallId)}$`, $options: "i" },
     });
 
     if (!session) {
       return res.status(404).json({ message: "Invalid Call ID. No session found." });
     }
 
-    const result = await assignParticipantAndSyncChat(session, userId, clerkId);
+    const result = await assignParticipantAndSyncChat(session, req.user);
     if (result.errorStatus) {
       return res.status(result.errorStatus).json({ message: result.message });
     }

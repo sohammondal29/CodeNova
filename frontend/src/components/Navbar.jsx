@@ -29,18 +29,15 @@ function Navbar() {
           </div>
         </Link>
 
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-2">
           {/* PROBLEMS PAGE LINK */}
           <Link
             to={"/problems"}
-            className={`px-4 py-2.5 rounded-lg transition-all duration-200 
-              ${
-                isActive("/problems")
-                  ? "bg-primary text-primary-content"
-                  : "hover:bg-base-200 text-base-content/70 hover:text-base-content"
-              }
-              
-              `}
+            className={`px-3 sm:px-4 py-2 rounded-lg border transition-colors duration-200 ${
+              isActive("/problems")
+                ? "bg-primary border-primary text-primary-content"
+                : "bg-base-200/70 border-base-content/10 hover:bg-base-200 text-base-content/75 hover:text-base-content"
+            }`}
           >
             <div className="flex items-center gap-x-2.5">
               <BookOpenIcon className="size-4" />
@@ -51,14 +48,11 @@ function Navbar() {
           {/* DASHBOARD PAGE LINK */}
           <Link
             to={"/dashboard"}
-            className={`px-4 py-2.5 rounded-lg transition-all duration-200 
-              ${
-                isActive("/dashboard")
-                  ? "bg-primary text-primary-content"
-                  : "hover:bg-base-200 text-base-content/70 hover:text-base-content"
-              }
-              
-              `}
+            className={`px-3 sm:px-4 py-2 rounded-lg border transition-colors duration-200 ${
+              isActive("/dashboard")
+                ? "bg-primary border-primary text-primary-content"
+                : "bg-base-200/70 border-base-content/10 hover:bg-base-200 text-base-content/75 hover:text-base-content"
+            }`}
           >
             <div className="flex items-center gap-x-2.5">
               <LayoutDashboardIcon className="size-4" />
@@ -68,7 +62,7 @@ function Navbar() {
 
           <ThemeToggle />
 
-          <div className="ml-2 mt-2">
+          <div className="ml-1 flex items-center">
             <UserButton />
           </div>
         </div>

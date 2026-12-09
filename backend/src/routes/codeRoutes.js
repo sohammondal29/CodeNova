@@ -1,5 +1,7 @@
 import express from "express";
 import axios from "axios";
+import { protectRoute } from "../middleware/protectRoute.js";
+import { codeExecuteRateLimit } from "../middleware/rateLimit.js";
 
 const router = express.Router();
 
@@ -10,7 +12,7 @@ const LANGUAGE_MAP = {
   cpp : "cpp",
 };
 
-router.post("/execute", async (req, res) => {
+router.post("/execute", protectRoute, codeExecuteRateLimit, async (req, res) => {
   try {
     const { language, code } = req.body;
 
@@ -19,6 +21,12 @@ router.post("/execute", async (req, res) => {
     if (!lang) {
       return res.status(400).json({
         message: "Unsupported language",
+      });
+    }
+
+    if (typeof code !== "string" || !code.trim()) {
+      return res.status(400).json({
+        message: "Code is required",
       });
     }
 
